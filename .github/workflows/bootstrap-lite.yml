@@ -1,0 +1,86 @@
+name: Bootstrap Acode Lite
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Replace tree with Acode Lite source
+        run: |
+          mkdir -p /tmp/lite-src
+          unzip -q acode-lite-source.zip -d /tmp/lite-src
+          rsync -a --delete --exclude '.git' --exclude 'acode-lite-source.zip' --exclude '.github/workflows/bootstrap-lite.yml' /tmp/lite-src/ ./
+          rm -f acode-lite-source.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Acode Lite: stripped lightweight editor" || echo "Nothing to commit"
+          git push
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "26"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Android SDK packages
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+
+      - name: Prepare signing
+        env:
+          KEYSTORE_CONTENT: ${{ secrets.KEYSTORE_CONTENT }}
+          BUILD_JSON_CONTENT: ${{ secrets.BUILD_JSON_CONTENT }}
+        run: |
+          if [ -n "$KEYSTORE_CONTENT" ] && [ -n "$BUILD_JSON_CONTENT" ]; then
+            echo "$KEYSTORE_CONTENT" | base64 -d > /tmp/release.keystore
+            echo "$BUILD_JSON_CONTENT" | base64 -d > build.json
+          else
+            keytool -genkeypair -v -keystore /tmp/release.keystore -alias acode-lite \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass acodelite -keypass acodelite \
+              -dname "CN=Acode Lite, O=Acode Lite, C=BD"
+            cat > build.json <<'JSON'
+          {"android":{"release":{"keystore":"/tmp/release.keystore","storePassword":"acodelite","alias":"acode-lite","password":"acodelite"}}}
+          JSON
+            echo "::warning::One-time signing key used. Add KEYSTORE_CONTENT and BUILD_JSON_CONTENT secrets for updateable builds."
+          fi
+
+      - name: Build release APK
+        run: npm run build -- prod fdroid
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp platforms/android/app/build/outputs/apk/release/app-release.apk dist/acode-lite.apk
+          ls -lh dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: acode-lite-apk
+          path: dist/acode-lite.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Acode Lite build ${{ github.run_number }}
+          files: dist/acode-lite.apk

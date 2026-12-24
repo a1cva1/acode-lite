@@ -60,7 +60,7 @@ jobs:
             cat > build.json <<'JSON'
           {"android":{"release":{"keystore":"/tmp/release.keystore","storePassword":"acodelite","alias":"acode-lite","password":"acodelite"}}}
           JSON
-            echo "::warning::One-time signing key used. Add KEYSTORE_CONTENT and BUILD_JSON_CONTENT secrets for updateable builds."
+            echo "::warning::One-time signing key used."
           fi
 
       - name: Build release APK

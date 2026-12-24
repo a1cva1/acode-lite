@@ -33,7 +33,6 @@ const readiness = [
 window.nativeReady = initializeServices();
 
 async function initializeServices() {
-		);
 	installPluginCompatibility();
 	void start(readiness).catch((error) =>
 		console.error("Native initialization failed", error),

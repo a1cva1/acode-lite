@@ -18,7 +18,7 @@ jobs:
         run: |
           mkdir -p /tmp/lite-src
           unzip -q acode-lite-source.zip -d /tmp/lite-src
-          rsync -a --delete --exclude '.git' --exclude 'acode-lite-source.zip' --exclude '.github/workflows/bootstrap-lite.yml' /tmp/lite-src/ ./
+          rsync -a --delete --exclude '.git' --exclude 'acode-lite-source.zip' --exclude '.github/workflows/' /tmp/lite-src/ ./
           rm -f acode-lite-source.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

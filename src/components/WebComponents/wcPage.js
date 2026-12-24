@@ -4,7 +4,6 @@ import tile from "../tile";
 export default class WCPage extends HTMLElement {
 	#leadBtn;
 	#header;
-	#hiding = false;
 	#on = {
 		hide: [],
 		show: [],
@@ -97,7 +96,6 @@ export default class WCPage extends HTMLElement {
 	}
 
 	connectedCallback() {
-		this.#hiding = false;
 		this.classList.remove("hide");
 		const isPrimary = this.classList.contains("primary");
 		const isNoTransition = this.classList.contains("no-transition");
@@ -161,13 +159,7 @@ export default class WCPage extends HTMLElement {
 		this.header.text = title;
 	}
 
-	/** True from hide() until the page is shown again. */
-	get hiding() {
-		return this.#hiding;
-	}
-
 	hide() {
-		this.#hiding = true;
 		if (typeof this.onhide === "function") this.onhide();
 
 		const isPrimary = this.classList.contains("primary");

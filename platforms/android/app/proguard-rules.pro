@@ -32,10 +32,3 @@
 
 # Keep Javascript Interface attributes
 -keepattributes *Annotation*,EnclosingMethod,InnerClasses,Signature
-
-# Bouncy Castle dynamically loads algorithm implementations via reflection.
--keep class org.bouncycastle.** { *; }
-# Maverick instantiates SSH policies through reflection in SshContext.getPolicy().
--keep,allowobfuscation class com.sshtools.common.**Policy {
-    public <init>();
-}

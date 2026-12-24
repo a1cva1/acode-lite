@@ -28,13 +28,19 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import com.foxdebug.acode.customtabs.BrowserIntent;
 import com.foxdebug.acode.system.Ui;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.os.Environment;
+import android.webkit.DownloadListener;
+import android.webkit.URLUtil;
 import android.widget.Toast;
+import android.os.Handler;
+import android.os.Looper;
 
 
 
@@ -45,7 +51,6 @@ public class Browser extends LinearLayout {
 
   public Menu menu;
   public WebView webView;
-  BrowserDownloads downloads;
   private Ui.Theme theme;
   public Context context;
   private TextView urlText;
@@ -144,7 +149,45 @@ public class Browser extends LinearLayout {
     webView.setFocusable(true);
     webView.setFocusableInTouchMode(true);
     webView.setBackgroundColor(0xFFFFFFFF);
-    downloads = new BrowserDownloads((Activity) context, webView);
+
+
+    webView.setDownloadListener(new DownloadListener() {
+        @Override
+        public void onDownloadStart(String url, String userAgent,
+                                    String contentDisposition, String mimeType,
+                                    long contentLength) {
+
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+
+            new Handler(Looper.getMainLooper()).post(() -> {
+
+              new AlertDialog.Builder(getContext())
+                .setTitle("Download file")
+                .setMessage("Do you want to download \"" + fileName + "\"?")
+                .setPositiveButton("Yes", (dialog, which) -> {
+                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                    request.setMimeType(mimeType);
+                    request.addRequestHeader("User-Agent", userAgent);
+                    request.setDescription("Downloading file...");
+                    request.setTitle(fileName);
+                    request.allowScanningByMediaScanner();
+                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+
+                    DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                    dm.enqueue(request);
+
+                    Toast.makeText(getContext(), "Download started...", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+
+
+            });
+            
+        }
+    });
+
 
     fitWebViewTo(0, 0, 1);
 
@@ -267,7 +310,11 @@ public class Browser extends LinearLayout {
                 );
               break;
             case "Open in Browser":
-              BrowserIntent.open(context, Uri.parse(url));
+              Intent browserIntent = new Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse(url)
+              );
+              context.startActivity(browserIntent);
               exit();
               break;
             case "Exit":
@@ -713,7 +760,6 @@ class BrowserWebViewClient extends WebViewClient {
 
   @Override
   public boolean shouldOverrideUrlLoading(WebView view, String url) {
-    if (PageDownloads.isPageUrl(url)) return false;
     browser.setUrl(url);
     browser.setProgressBarVisible(true);
     return false;
@@ -722,14 +768,12 @@ class BrowserWebViewClient extends WebViewClient {
   @Override
   public void onPageStarted(WebView view, String url, Bitmap icon) {
     super.onPageStarted(view, url, icon);
-    browser.downloads.onPageStarted();
     browser.setProgressBarVisible(true);
   }
 
   @Override
   public void onPageFinished(WebView view, String url) {
     super.onPageFinished(view, url);
-    browser.downloads.onPageFinished();
     browser.setProgressBarVisible(false);
 
     // Inject console for external sites
@@ -748,7 +792,7 @@ class BrowserWebViewClient extends WebViewClient {
 
         // Inject the script content directly
         String script =
-          "if(!window.eruda && !document.querySelector('c-toggler, script[src$=\"_console.js\"]')){" +
+          "if(!window.eruda){" +
           "  var script = document.createElement('script');" +
           "  script.textContent = `" +
           scriptContent.toString() +
@@ -768,7 +812,7 @@ class BrowserWebViewClient extends WebViewClient {
         e.printStackTrace();
         // Fallback to CDN if local file fails
         String fallbackScript =
-          "if(!window.eruda && !document.querySelector('c-toggler, script[src$=\"_console.js\"]')){" +
+          "if(!window.eruda){" +
           "  var script = document.createElement('script');" +
           "  script.src = 'https://cdn.jsdelivr.net/npm/eruda';" +
           "  script.crossOrigin = 'anonymous';" +

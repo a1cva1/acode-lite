@@ -54,11 +54,9 @@ Exit on iOS through `exit(0)`; Apple discourages programmatic termination, so
 App Review may flag it.
 Local terminals and native language-server processes use the ARM64 Alpine
 runtime described in [platforms/ios/Alpine/README.md](../platforms/ios/Alpine/README.md).
-The same Terminal entry adds [WebKit acceleration](../platforms/ios/WebTerminal/README.md)
-for compatible Node and npm commands. Updates reuse the existing installation,
-shell configuration and Linux dependencies. The emulator, Node JIT restrictions
-and iOS process lifetime limit Linux package compatibility. Browser-based and
-remote language servers remain available.
+It preserves Acode's terminal UI, AXS protocol and shell initialization script;
+Linux package compatibility is bounded by the emulator, Node JIT restrictions,
+and iOS process lifetime. Browser-based and remote language servers remain available.
 
 The native registration audit matches 22 of Android's 23 services to iOS services.
 `Executor` and `BackgroundExecutor` now execute inside Alpine. `CrashHandler`
@@ -310,12 +308,6 @@ shutdown left the next preview unable to load. An automated regression reproduce
 that sequence across four server generations and verifies each response comes
 from the replacement handler. Five focused server, parser and editor-preview
 checks pass in each edition.
-
-If a preview listener fails after startup, iOS removes its registration.
-Calling `stop` on an unregistered port invokes `onError` with
-`Server not started on port <port>`, matching Android. Both the preview server
-and the embedded proxy wait for cancellation before reusing a port. The proxy's
-`startServer` result indicates acceptance, and `hasServer` reports readiness.
 
 Both editions also passed a manual preview-to-Safari round trip on the iPad iOS
 18.6 simulator, including the free app's Split View session. Safari visibly loaded

@@ -88,10 +88,7 @@ function Checkbox(text, checked, name, id, type, ref, size, isSwitch) {
 				id={id}
 				onchange={handleChange}
 			/>
-			<span
-				style={isSwitch ? {} : { height: size, width: size }}
-				className="box"
-			>
+			<span style={{ height: size, width: size }} className="box">
 				<span ref={$handle} className="handle"></span>
 			</span>
 			<span>{text}</span>

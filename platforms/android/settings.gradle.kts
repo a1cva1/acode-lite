@@ -14,6 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Acode"
+rootProject.name = "Acode Lite"
 include(":app")
-include(":proot")

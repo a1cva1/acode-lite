@@ -6,16 +6,12 @@ import clipboard from "./clipboard";
 import customTabs from "./customTabs";
 import device, { initializeDevice } from "./device";
 import installFileAPI, { file } from "./file";
-import ftp from "./ftp";
 import http from "./http/advanced-http";
 import installPluginCompatibility from "./pluginCompatibility";
 import runtime, { expose, initialize, start } from "./runtime";
 import sdcard from "./sdcard";
 import createServer from "./server";
-import sftp from "./sftp";
 import system from "./system";
-import executor from "./terminal/Executor";
-import terminal from "./terminal/Terminal";
 import websocket from "./websocket";
 
 initialize();
@@ -24,13 +20,9 @@ for (const [name, value] of Object.entries({
 	BuildInfo: buildInfo,
 	CustomTabs: customTabs,
 	device,
-	ftp,
 	sdcard,
 	CreateServer: createServer,
-	sftp,
 	system,
-	Terminal: terminal,
-	Executor: executor,
 }))
 	expose(name, value);
 const readiness = [
@@ -41,13 +33,7 @@ const readiness = [
 window.nativeReady = initializeServices();
 
 async function initializeServices() {
-	if (__FREE__)
-		expose(
-			"admob",
-			(await import(/* webpackMode: "eager" */ "./admob/admob")).default,
 		);
-	if (!__FDROID__)
-		expose("iap", (await import(/* webpackMode: "eager" */ "./iap")).default);
 	installPluginCompatibility();
 	void start(readiness).catch((error) =>
 		console.error("Native initialization failed", error),

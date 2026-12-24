@@ -79,6 +79,7 @@ function patchDisplayName(pkg) {
 }
 
 function patchFile(file, transform) {
+	if (!fs.existsSync(file)) return;
 	const content = fs.readFileSync(file, "utf8");
 	const updated = transform(content);
 	if (updated !== content) fs.writeFileSync(file, updated, "utf8");

@@ -426,8 +426,6 @@ interface System {
 	 * @param onFail
 	 */
 	setAppIcon(iconName: string, onSuccess: OnSuccessBool, onFail: OnFail): void;
-	/** Set how the soft keyboard suggests text: a `KEYBOARD_MODE_*` setting. */
-	setInputType(type: string): void;
 }
 
 interface Window {

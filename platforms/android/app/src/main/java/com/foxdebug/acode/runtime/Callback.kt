@@ -35,15 +35,14 @@ open class Callback(private val id: Long, private val webView: AppWebView) {
         ) return
         try {
             val json = payload.toJSON(id, generation).toString()
-            val bridge = webView.bridge!!
-            bridge.postToMain {
-                if (generation == bridge.generation) {
+            webView.post(Runnable {
+                if (generation == webView.bridge!!.generation) {
                     webView.evaluateJavascript(
                         "window.Android.callback($json);",
                         null
                     )
                 }
-            }
+            })
         } catch (exception: JSONException) {
             Log.e("Acode", "Unable to serialize callback", exception)
         }

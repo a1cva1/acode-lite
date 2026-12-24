@@ -400,7 +400,7 @@ class Acode {
 		this.define("fonts", fonts);
 		this.define("toast", toast);
 		this.define("alert", alert);
-		this.define("select", pluginSelect);
+		this.define("select", select);
 		this.define("loader", loader);
 		this.define("dialogBox", dialog);
 		this.define("prompt", prompt);
@@ -718,7 +718,7 @@ class Acode {
 
 	[onPluginLoadCallback](pluginId) {
 		if (this.#pluginWatchers[pluginId]) {
-			this.#pluginWatchers[pluginId].resolve(true);
+			this.#pluginWatchers[pluginId].resolve();
 			delete this.#pluginWatchers[pluginId];
 		}
 	}
@@ -876,18 +876,14 @@ class Acode {
 				const { default: formatterSettings } = await import(
 					/* webpackChunkName: "formatterSettings" */ "settings/formatterSettings"
 				);
-				const page = formatterSettings(modeName);
-				this.#afterSelectFormatter(modeName, file, page);
+				formatterSettings(modeName);
+				this.#afterSelectFormatter(modeName);
 			} else {
 				toast(strings["please select a formatter"]);
 			}
 			return false;
 		}
 
-		return this.#runFormatter(formatter);
-	}
-
-	async #runFormatter(formatter) {
 		try {
 			await formatter.format();
 			return true;
@@ -897,18 +893,15 @@ class Acode {
 		}
 	}
 
-	#afterSelectFormatter(name, file, page) {
-		const format = () => {
-			stopListening();
-			if (editorManager.activeFile !== file) return;
-			const selectedId = appSettings.value.formatter[name];
-			const formatter = this.#formatter.find(({ id }) => id === selectedId);
-			if (formatter) this.#runFormatter(formatter);
-		};
-		const stopListening = () => appSettings.off("update:formatter", format);
-
+	#afterSelectFormatter(name) {
 		appSettings.on("update:formatter", format);
-		page.onClose(stopListening);
+
+		function format() {
+			appSettings.off("update:formatter", format);
+			const id = appSettings.value.formatter[name];
+			const formatter = this.#formatter.find(({ id: _id }) => _id === id);
+			formatter?.format();
+		}
 	}
 
 	fsOperation(file) {
@@ -1000,8 +993,9 @@ class Acode {
 		return confirmation;
 	}
 
-	select(title, options, config) {
-		return pluginSelect(title, options, config);
+	async select(title, options, config) {
+		const response = await select(title, options, config);
+		return response;
 	}
 
 	async multiPrompt(title, inputs, help) {
@@ -1126,15 +1120,3 @@ class Acode {
 
 const acode = new Acode();
 export default acode;
-
-/**
- * Plugins rely on a dismissed select never settling (unless they opt into
- * rejection), so only forward an actual choice.
- */
-function pluginSelect(title, items, options) {
-	return new Promise((resolve, reject) => {
-		select(title, items, options).then((value) => {
-			if (value !== undefined) resolve(value);
-		}, reject);
-	});
-}

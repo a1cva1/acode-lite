@@ -23,7 +23,6 @@ pnpm-workspace.yaml
 pnpm-workspace.yml
 platforms/android/**/build/
 platforms/android/.gradle/
-platforms/android/.kotlin/
 platforms/**/bundle/
 
 .ios-build/

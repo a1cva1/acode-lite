@@ -7,10 +7,8 @@ import type { NativeBridge } from "./types";
 const documentChannels = new Map<string, Channel>();
 const nativeAdd = document.addEventListener.bind(document);
 const nativeRemove = document.removeEventListener.bind(document);
-const transport = window.Android ? setupAndroid() : setupIOS();
 const runtime: NativeBridge = {
-	exec: transport.exec,
-	pendingCalls: transport.pendingCalls,
+	exec: window.Android ? setupAndroid() : setupIOS(),
 	platformId: window.Android ? "android" : "ios",
 	version: "1.0.0",
 	fireDocumentEvent,

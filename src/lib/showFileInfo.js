@@ -3,8 +3,6 @@ import dialog from "dialogs/dialog";
 import loader from "dialogs/loader";
 import { filesize } from "filesize";
 import mustache from "mustache";
-import { encode } from "utils/encodings";
-import { getEolSeparator } from "utils/eol";
 import helpers from "utils/helpers";
 import Url from "utils/Url";
 import $_fileInfo from "views/file-info.hbs";
@@ -17,10 +15,7 @@ import settings from "./settings";
 export default async function showFileInfo(url) {
 	const activeFile = editorManager.activeFile;
 	if (!url) url = activeFile?.uri;
-	if (!url) {
-		if (activeFile?.type === "editor") await showUnsavedFileInfo(activeFile);
-		return;
-	}
+	if (!url) return;
 	loader.showTitleLoader();
 	try {
 		const fs = fsOperation(url);
@@ -40,7 +35,6 @@ export default async function showFileInfo(url) {
 			type,
 			lang: strings,
 			showUri: helpers.getVirtualPath(url),
-			canCopyUri: true,
 			isEditor:
 				fileType === "text/plain" ||
 				(activeFile?.uri === url && activeFile.type === "editor"),
@@ -48,7 +42,8 @@ export default async function showFileInfo(url) {
 
 		if (options.isEditor) {
 			const value = await fs.readFile(settings.value.defaultFileEncoding);
-			Object.assign(options, countText(value));
+			options.lineCount = value.split(/\n+/).length;
+			options.wordCount = value.split(/\s+|\n+/).length;
 
 			if (/s?ftp:/.test(protocol)) {
 				options.shareUri = Url.join(CACHE_STORAGE, name);
@@ -60,56 +55,19 @@ export default async function showFileInfo(url) {
 			}
 		}
 
-		renderFileInfo(options);
+		dialog("", mustache.render($_fileInfo, options), true).onclick((e) => {
+			const $target = e.target;
+			if ($target instanceof HTMLElement) {
+				const action = $target.getAttribute("action");
+
+				if (action === "copy") {
+					Bridge.clipboard.copy($target.textContent);
+				}
+			}
+		});
 	} catch (err) {
 		helpers.error(err);
 	}
 
 	loader.removeTitleLoader();
-}
-
-/**
- * Shows info for an editor tab that has not been saved to storage yet.
- * @param {import("./editorFile").default} file
- */
-async function showUnsavedFileInfo(file) {
-	try {
-		const { filename, encoding, eol } = file;
-		const doc = file.session?.doc;
-		const value = doc?.sliceString(0, doc.length, getEolSeparator(eol)) ?? "";
-		const { byteLength } = await encode(value, encoding);
-		renderFileInfo({
-			name: filename.slice(0, filename.length - Url.extname(filename).length),
-			extension: Url.extname(filename),
-			lastModified: strings.none,
-			length: filesize(byteLength),
-			type: "text/plain",
-			lang: strings,
-			showUri: strings.none,
-			isEditor: true,
-			...countText(value),
-		});
-	} catch (error) {
-		helpers.error(error);
-	}
-}
-
-function countText(value) {
-	return {
-		lineCount: value.split("\n").length,
-		wordCount: (value.match(/\S+/g) || []).length,
-	};
-}
-
-function renderFileInfo(options) {
-	dialog("", mustache.render($_fileInfo, options), true).onclick((e) => {
-		const $target = e.target;
-		if ($target instanceof HTMLElement) {
-			const action = $target.getAttribute("action");
-
-			if (action === "copy") {
-				Bridge.clipboard.copy($target.textContent);
-			}
-		}
-	});
 }

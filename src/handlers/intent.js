@@ -1,5 +1,5 @@
 import fsOperation from "fileSystem";
-import confirm from "dialogs/confirm";
+import select from "dialogs/select";
 import auth from "lib/auth";
 import config from "lib/config";
 import fileTypeHandler from "lib/fileTypeHandler";
@@ -7,7 +7,6 @@ import { isInitialPluginLoadComplete } from "lib/loadPlugins";
 import openFile, { EXTERNAL_DOCUMENT_PATTERN } from "lib/openFile";
 import { BANNER_SUPPRESSION_REASON, setBannerSuppressed } from "lib/startAd";
 import helpers from "utils/helpers";
-import handleWebLink from "./webLink";
 
 /**
  * How long files opened from other apps wait for plugins at startup. After
@@ -38,7 +37,6 @@ export default async function HandleIntent(intent = {}) {
 			intent.fileUri ||
 			intent.data ||
 			intent.extras?.["android.intent.extra.STREAM"];
-		if (type === "VIEW" && (await handleWebLink(url))) return;
 		if (typeof url === "string" && url.startsWith("acode://")) {
 			const path = url.replace("acode://", "");
 			const [module, action, value] = path.split("/");
@@ -183,44 +181,33 @@ export async function processPendingIntents() {
 }
 
 async function reportFailures(failures) {
-	const documentFailure = failures.find(
+	const needsPlugin = failures.some(
 		(error) => error.code === "DOCUMENT_HANDLER_UNAVAILABLE",
 	);
-	const explanation = documentFailure
+	const explanation = needsPlugin
 		? strings["document plugin required"]
 		: strings["shared files unavailable"];
-	// Build the message as text so provider filenames cannot introduce markup
-	// or links.
+	// The select dialog supports rich text. Build its message as text so
+	// provider filenames cannot introduce markup or links.
 	const message = document.createElement("p");
 	message.style.cssText =
 		"white-space:pre-wrap;overflow-wrap:anywhere;margin:0";
 	message.textContent = `${explanation}\n\n${failures.map((error) => error.filename).join("\n")}`;
-
-	if (!documentFailure) {
-		await confirm(strings["unable to open file"], message.outerHTML, true, {
-			hideCancel: true,
-		});
-		return;
-	}
-
-	const shouldSearch = await confirm(
-		strings["unable to open file"],
-		message.outerHTML,
-		true,
-		{ confirmText: strings["search plugins"] },
-	);
-	if (!shouldSearch) return;
-
-	// Provider names are not URIs: a literal "%" would break URI decoding.
-	const extension = EXTERNAL_DOCUMENT_PATTERN.exec(
-		documentFailure.filename,
-	)?.[1];
-	if (!extension) {
-		acode.exec("open", "plugins");
-		return;
-	}
-	const { searchModePlugins } = await import("lib/languageModeRecommendations");
-	await searchModePlugins(extension.toLowerCase());
+	const answer = await new Promise((resolve, reject) => {
+		select(
+			strings["unable to open file"],
+			[
+				{ text: message.outerHTML, disabled: true },
+				...(needsPlugin ? [{ value: "plugins", text: strings.plugins }] : []),
+				{ value: "close", text: needsPlugin ? strings.cancel : strings.ok },
+			],
+			{
+				default: needsPlugin ? "plugins" : "close",
+				onCancel: () => resolve(null),
+			},
+		).then(resolve, reject);
+	});
+	if (answer === "plugins") acode.exec("open", "plugins");
 }
 
 class IntentEvent {

@@ -441,10 +441,7 @@ function visibleIntentHandler(
 	onFail: OnFail,
 ) {
 	return (intent: Intent) => {
-		if (!document.body.classList.contains("loading")) {
-			void Promise.resolve(handler(intent)).catch(onFail);
-			return;
-		}
+		if (!document.body.classList.contains("loading")) return handler(intent);
 		void whenAppVisible()
 			.then(() => handler(intent))
 			.catch(onFail);

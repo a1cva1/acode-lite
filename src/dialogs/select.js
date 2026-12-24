@@ -33,13 +33,10 @@ import restoreTheme from "lib/restoreTheme";
 
 /**
  * Create a select dialog
- *
- * Resolves with the selected item's value, or `undefined` when dismissed
- * unless `rejectOnCancel` (`true`) is passed, in which case the promise rejects.
  * @param {string} title Title of the select
  * @param {string | string[] | SelectItem} items Object or [value, text, icon, disable?, letters?, checkbox?] or String
- * @param {SelectOptions | boolean} [options] options or `rejectOnCancel` (`true` to reject instead of resolving `undefined` on dismissal)
- * @returns {Promise<string|undefined>}
+ * @param {SelectOptions | boolean} options options or rejectOnCancel
+ * @returns {Promise<string>}
  */
 function select(title, items, options = {}) {
 	let rejectOnCancel = false;
@@ -222,11 +219,7 @@ function select(title, items, options = {}) {
 		function cancel() {
 			hide();
 			if (typeof options.onCancel === "function") options.onCancel();
-			if (rejectOnCancel) {
-				rej();
-			} else {
-				res();
-			}
+			if (rejectOnCancel) rej();
 		}
 
 		function hideSelect() {

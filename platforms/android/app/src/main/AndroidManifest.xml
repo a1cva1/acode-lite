@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
 
     <queries>
@@ -94,7 +93,7 @@
 
                 <data android:scheme="http" />
                 <data android:scheme="https" />
-                <data android:host="acode.app" android:pathPrefix="/plugin/" />
+                <data android:host="acode.app" />
             </intent-filter>
         </activity>
         <activity
@@ -120,23 +119,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_provider" />
         </provider>
-        <provider
-            android:name="com.foxdebug.acode.terminal.AlpineDocumentProvider"
-            android:authorities="${applicationId}.documents"
-            android:exported="true"
-            android:grantUriPermissions="true"
-            android:icon="@mipmap/ic_launcher"
-            android:permission="android.permission.MANAGE_DOCUMENTS">
-            <intent-filter>
-                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
-            </intent-filter>
-        </provider>
 
-        <service
-            android:name="com.foxdebug.acode.terminal.TerminalService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse" />
         <activity
             android:name=".webview.WebViewActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"

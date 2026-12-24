@@ -484,14 +484,6 @@ async function handleContextmenu(type, url, name, $target) {
 
 	if (helpers.isFile(type)) {
 		options = [SELECT, COPY, CUT, COPY_RELATIVE_PATH, RENAME, REMOVE];
-		if (
-			url.toLowerCase().endsWith(".zip") &&
-			(await fsOperation(
-				Url.dirname(url) + ACODE_PLUGIN_MANIFEST_FILE,
-			).exists())
-		) {
-			options.push(INSTALL_PLUGIN);
-		}
 	} else if (helpers.isDir(type)) {
 		options = [SELECT, COPY, CUT, COPY_RELATIVE_PATH, REMOVE, RENAME];
 
@@ -501,16 +493,6 @@ async function handleContextmenu(type, url, name, $target) {
 
 		options.push(NEW_FILE, NEW_FOLDER, OPEN_FOLDER, INSERT_FILE);
 
-		if (isTerminalAccessiblePath(url)) {
-			const OPEN_IN_TERMINAL = [
-				"open-in-terminal",
-				strings["open in terminal"] || "Open in Terminal",
-				"terminal",
-			];
-			options.push(OPEN_IN_TERMINAL);
-		} else if (/^sftp:/.test(url)) {
-			options.push(OPEN_SSH_TERMINAL);
-		}
 	} else if (type === "root") {
 		options = [];
 
@@ -520,16 +502,6 @@ async function handleContextmenu(type, url, name, $target) {
 
 		options.push(NEW_FILE, NEW_FOLDER, INSERT_FILE);
 
-		if (isTerminalAccessiblePath(url)) {
-			const OPEN_IN_TERMINAL = [
-				"open-in-terminal",
-				strings["open in terminal"] || "Open in Terminal",
-				"terminal",
-			];
-			options.push(OPEN_IN_TERMINAL);
-		} else if (/^sftp:/.test(url)) {
-			options.push(OPEN_SSH_TERMINAL);
-		}
 
 		options.push(REFRESH, COLLAPSE_ALL, CLOSE_FOLDER);
 	}

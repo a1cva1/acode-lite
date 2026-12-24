@@ -2,6 +2,7 @@ import settingsPage from "components/settingsPage";
 import toast from "components/toast";
 import confirm from "dialogs/confirm";
 import loader from "dialogs/loader";
+import rateBox from "dialogs/rateBox";
 import actionStack from "lib/actionStack";
 import { APP_ICONS } from "lib/appIcons";
 import config from "lib/config";
@@ -14,7 +15,6 @@ import settings from "lib/settings";
 import { showPrivacyOptions, subscribePrivacyState } from "lib/startAd";
 import appIconSetting, { preloadAppIconSetting } from "pages/appIconSetting";
 import Changelog from "pages/changelog/changelog";
-import plugins from "pages/plugins";
 import Sponsors from "pages/sponsors";
 import themeSetting from "pages/themeSetting";
 import helpers from "utils/helpers";
@@ -28,7 +28,6 @@ import lspSettings from "./lspSettings";
 import previewSettings from "./previewSettings";
 import scrollSettings from "./scrollSettings";
 import searchSettings from "./searchSettings";
-import terminalSettings from "./terminalSettings";
 
 export default function mainSettings() {
 	preloadAppIconSetting();
@@ -56,14 +55,6 @@ export default function mainSettings() {
 			text: strings["editor settings"],
 			icon: "text_format",
 			info: strings["settings-info-main-editor-settings"],
-			category: categories.core,
-			chevron: true,
-		},
-		{
-			key: "terminal-settings",
-			text: `${strings["terminal settings"]}`,
-			icon: "terminal",
-			info: strings["settings-info-main-terminal-settings"],
 			category: categories.core,
 			chevron: true,
 		},
@@ -98,14 +89,6 @@ export default function mainSettings() {
 			text: strings.formatter,
 			icon: "spellcheck",
 			info: strings["settings-info-main-formatter"],
-			category: categories.tools,
-			chevron: true,
-		},
-		{
-			key: "plugins",
-			text: strings["plugins"],
-			icon: "extension",
-			info: strings["settings-info-main-plugins"],
 			category: categories.tools,
 			chevron: true,
 		},
@@ -165,6 +148,15 @@ export default function mainSettings() {
 			text: `${strings["changelog"]}`,
 			icon: "update",
 			info: strings["settings-info-main-changelog"],
+			category: categories.aboutAcode,
+			chevron: true,
+		},
+		{
+			key: "rateapp",
+			hidden: platform.isIOS,
+			text: strings["rate acode"],
+			icon: "star_outline",
+			info: strings["settings-info-main-rateapp"],
 			category: categories.aboutAcode,
 			chevron: true,
 		},
@@ -243,10 +235,6 @@ export default function mainSettings() {
 			case "backup-restore":
 			case "editor-settings":
 			case "preview-settings":
-			case "terminal-settings":
-			case "lsp-settings":
-				appSettings.uiSettings[key].show();
-				break;
 
 			case "theme":
 				themeSetting();
@@ -261,6 +249,10 @@ export default function mainSettings() {
 
 			case "sponsors":
 				Sponsors();
+				break;
+
+			case "rateapp":
+				rateBox();
 				break;
 
 			case "privacyChoices":
@@ -280,9 +272,6 @@ export default function mainSettings() {
 				}
 				break;
 
-			case "plugins":
-				plugins();
-				break;
 
 			case "formatter":
 				formatterSettings();
@@ -363,6 +352,8 @@ export default function mainSettings() {
 	}
 	page.show();
 
+	appSettings.uiSettings["main-settings"] = page;
+
 	const lazyPages = {
 		"app-settings": otherSettings,
 		"file-settings": filesSettings,
@@ -371,57 +362,26 @@ export default function mainSettings() {
 		"scroll-settings": scrollSettings,
 		"search-settings": searchSettings,
 		"preview-settings": previewSettings,
-		"terminal-settings": terminalSettings,
 		"lsp-settings": lspSettings,
 	};
 
-	const sessionKeys = ["main-settings", ...Object.keys(lazyPages)];
-	const previousEntries = Object.fromEntries(
-		sessionKeys.map((key) => [
-			key,
-			Object.getOwnPropertyDescriptor(appSettings.uiSettings, key),
-		]),
-	);
 	const instantiated = {};
-	const getters = {};
-	// Closed pages must leave uiSettings: the united settings search reads it
-	// from pages opened outside Settings, and a Settings page opened beneath
-	// this one needs its own entries back.
-	page.onClose(() => {
-		for (const subPage of Object.values(instantiated)) {
-			subPage?.dispose?.();
-		}
-		for (const key of sessionKeys) {
-			if (!isOwnEntry(key)) continue;
-			delete appSettings.uiSettings[key];
-			if (previousEntries[key]) {
-				Object.defineProperty(
-					appSettings.uiSettings,
-					key,
-					previousEntries[key],
-				);
-			}
-		}
-	});
-
-	appSettings.uiSettings["main-settings"] = page;
 
 	for (const [key, initializer] of Object.entries(lazyPages)) {
 		delete appSettings.uiSettings[key];
-		getters[key] = () => {
-			if (!(key in instantiated)) {
-				instantiated[key] = initializer();
-				Object.defineProperty(appSettings.uiSettings, key, {
-					value: instantiated[key],
-					writable: true,
-					configurable: true,
-					enumerable: true,
-				});
-			}
-			return instantiated[key];
-		};
 		Object.defineProperty(appSettings.uiSettings, key, {
-			get: getters[key],
+			get() {
+				if (!(key in instantiated)) {
+					instantiated[key] = initializer();
+					Object.defineProperty(appSettings.uiSettings, key, {
+						value: instantiated[key],
+						writable: true,
+						configurable: true,
+						enumerable: true,
+					});
+				}
+				return instantiated[key];
+			},
 			set(val) {
 				instantiated[key] = val;
 				Object.defineProperty(appSettings.uiSettings, key, {
@@ -434,16 +394,6 @@ export default function mainSettings() {
 			configurable: true,
 			enumerable: false,
 		});
-	}
-
-	function isOwnEntry(key) {
-		const entry = Object.getOwnPropertyDescriptor(appSettings.uiSettings, key);
-		if (!entry) return false;
-		if (key === "main-settings") return entry.value === page;
-		return (
-			entry.get === getters[key] ||
-			(key in instantiated && entry.value === instantiated[key])
-		);
 	}
 }
 

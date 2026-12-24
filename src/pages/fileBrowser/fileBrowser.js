@@ -481,20 +481,12 @@ function FileBrowserInclude(mode, info, doesOpenLast = true) {
 
 			switch (action) {
 				case "settings": {
-					const { sortByName, showHiddenFiles } = appSettings.value.fileBrowser;
-					const settings = filesSettings();
-					settings.onClose(() => {
-						const { fileBrowser } = appSettings.value;
-						if (
-							fileBrowser.sortByName === sortByName &&
-							fileBrowser.showHiddenFiles === showHiddenFiles
-						)
-							return;
-						// Every cached folder is already sorted and filtered.
-						cachedDir.clear();
+					filesSettings().show();
+					const onshow = () => {
+						$page.off("show", onshow);
 						reload();
-					});
-					settings.show();
+					};
+					$page.on("show", onshow);
 					break;
 				}
 
@@ -503,15 +495,7 @@ function FileBrowserInclude(mode, info, doesOpenLast = true) {
 					break;
 
 				case "refresh":
-					ftp.disconnect(
-						() => {},
-						() => {},
-					);
-					sftp.close(
-						() => {},
-						() => {},
-					);
-					toast(strings.success);
+							toast(strings.success);
 					break;
 
 				case "select-items":
@@ -830,8 +814,7 @@ function FileBrowserInclude(mode, info, doesOpenLast = true) {
 							resolve();
 							return;
 						}
-						sftp.close(resolve, resolve);
-					}, resolve);
+							}, resolve);
 				});
 				const profileStillUsed = storageList.some(
 					(storage) =>
@@ -1835,7 +1818,6 @@ function FileBrowserInclude(mode, info, doesOpenLast = true) {
 				});
 
 				project = await select(strings["new project"], options);
-				if (!project) return;
 				loader.create(project, strings.loading + "...");
 				projectFiles = await projects.get(project).files();
 				loader.destroy();

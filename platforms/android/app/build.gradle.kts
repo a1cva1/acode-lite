@@ -6,12 +6,10 @@ plugins {
 }
 
 val acode = file("../../../package.json").parseJsonObject()
-val ads = file("../../../ads.json").parseJsonObject().jsonObject("android")!!
 val selectedEdition = mapOf(
-    "com.foxdebug.acode" to "paid",
-    "com.foxdebug.acodefree" to "free"
+    "com.foxdebug.acode.lite" to "paid"
 )[acode["androidPackageId"] as String]
-    ?: throw GradleException("Set package.json androidPackageId to com.foxdebug.acode (paid) or com.foxdebug.acodefree (free).")
+    ?: throw GradleException("Set package.json androidPackageId to com.foxdebug.acode.lite.")
 
 android {
     //this is not package name do not change
@@ -28,15 +26,7 @@ android {
     productFlavors {
         create("paid") {
             dimension = "edition"
-            applicationId = "com.foxdebug.acode"
-        }
-        create("free") {
-            dimension = "edition"
-            applicationId = "com.foxdebug.acodefree"
-        }
-        create("store") {
-            dimension = "channel"
-            buildConfigField("boolean", "FDROID", "false")
+            applicationId = "com.foxdebug.acode.lite"
         }
         create("fdroid") {
             dimension = "channel"
@@ -68,10 +58,10 @@ android {
     buildTypes {
         getByName("debug") {
             isDebuggable = true
-            manifestPlaceholders["admobAppId"] = ads.jsonObject("test")!!["appId"] as String
+            manifestPlaceholders["admobAppId"] = ""
         }
         getByName("release") {
-            manifestPlaceholders["admobAppId"] = ads.jsonObject("production")!!["appId"] as String
+            manifestPlaceholders["admobAppId"] = ""
             isMinifyEnabled = true
             isShrinkResources = true
             if (signingConfigs.getByName("release").storeFile != null) {
@@ -118,18 +108,11 @@ dependencies {
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.commons.codec)
     implementation(libs.commons.io)
-    implementation(libs.commons.net)
     implementation(libs.java.websocket)
-    implementation(libs.maverick.synergy.client)
     implementation(libs.nanohttpd)
     implementation(libs.okhttp)
-    implementation(project(":proot"))
 
     //check product flavours
-    "freeImplementation"(libs.play.services.ads)
-    "freeImplementation"(libs.user.messaging.platform)
-    "storeImplementation"(libs.billing.client)
-    "storeImplementation"(libs.play.review)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }

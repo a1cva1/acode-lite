@@ -130,7 +130,7 @@ async function closeTabs(files, options = {}) {
 			["close", closeLabel],
 			["cancel", strings["cancel"]],
 		]);
-		if (!option || option === "cancel") return false;
+		if (option === "cancel") return false;
 
 		if (option === "save") {
 			const doSave = await confirm(strings["warning"], saveWarning);
@@ -502,11 +502,6 @@ const commands = {
 				).default();
 				break;
 
-			case "plugins":
-				(
-					await import(/* webpackChunkName: "plugins" */ "pages/plugins")
-				).default();
-				break;
 
 			case "file_browser":
 				(await loadFileBrowser())();
@@ -563,7 +558,6 @@ const commands = {
 	},
 	recent() {
 		recents.select().then((res) => {
-			if (!res) return;
 			const { type } = res;
 			if (helpers.isFile(type)) {
 				openFile(res.val, {
@@ -704,10 +698,6 @@ const commands = {
 		);
 		changeTheme("editor");
 	},
-	async "reload-settings"() {
-		const { default: reloadSettings } = await import("./reloadSettings");
-		await reloadSettings();
-	},
 	"toggle-fullscreen"() {
 		app.classList.toggle("fullscreen-mode");
 		this["resize-editor"]();
@@ -818,11 +808,11 @@ const commands = {
 		}
 	},
 	async format(selectIfNull) {
-		const { editor, activeFile } = editorManager;
+		const { editor } = editorManager;
 		const pos = editor.getCursorPosition();
 
 		const didFormat = await acode.format(selectIfNull);
-		if (didFormat && editorManager.activeFile === activeFile) {
+		if (didFormat) {
 			// Restore cursor position after formatting (pos.row is now 1-based)
 			editor.gotoLine(pos.row, pos.column);
 		}
@@ -832,7 +822,7 @@ const commands = {
 		const eol = await select(strings["new line mode"], ["unix", "windows"], {
 			default: editorManager.activeFile.eol,
 		});
-		if (eol) editorManager.activeFile.eol = eol;
+		editorManager.activeFile.eol = eol;
 	},
 	"open-log-file"() {
 		openFile(Url.join(DATA_STORAGE, config.LOG_FILE_NAME));
@@ -944,7 +934,7 @@ if (!platform.localExecution) {
 	delete commands["new-terminal"];
 	delete commands["running-processes"];
 }
-if (!platform.appExit) delete commands.exit;
+if (!platform.appExit && !platform.isIOS) delete commands.exit;
 if (!platform.androidIntents) {
 	delete commands["edit-with"];
 	delete commands["pin-file-shortcut"];

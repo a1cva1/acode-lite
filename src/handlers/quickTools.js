@@ -1,4 +1,6 @@
 import {
+	findNext as cmFindNext,
+	findPrevious as cmFindPrevious,
 	replaceAll as cmReplaceAll,
 	replaceNext as cmReplaceNext,
 	getSearchQuery,
@@ -20,12 +22,8 @@ import {
 	mapQuickToolShiftText,
 } from "cm/quickToolsModifierKeys";
 import { runQuickToolKey } from "cm/quickToolsNavigation";
-import findSearchMatch, {
-	selectionMatchesQuery,
-} from "cm/searchMatchNavigation";
 import quickTools from "components/quickTools";
 import actionStack from "lib/actionStack";
-import platform from "lib/platform";
 import quickToolsAdapters from "lib/quickToolsAdapter";
 import searchHistory from "lib/searchHistory";
 import appSettings from "lib/settings";
@@ -49,8 +47,6 @@ let input;
 /** @type {number} */
 let quickToolUsedTimeout = null;
 let activeSearchState = null;
-/** @type {WeakMap<object, SearchQuery>} */
-let lastValidSearchQueries = new WeakMap();
 /** @type {MutationObserver | null} */
 let searchCloseVisibilityObserver = null;
 /** @type {import("./readOnlyQuickToolsCapture").ReadOnlyQuickToolsCaptureSession<EditorView> | null} */
@@ -380,7 +376,7 @@ export function cancelQuickToolsModifierInput({
 /**
  * Performs quick actions
  * @param {string} action Action to perform
- * @param {any} value Value for the action
+ * @param {string} value Value for the action
  * @returns {boolean} Whether the action was performed
  */
 export default function actions(action, value) {
@@ -485,11 +481,8 @@ export default function actions(action, value) {
 			const keyCombination = getKeys({ keyCode: value });
 			const shouldResetKeys = value < 37 || value > 40;
 			setInput();
-			const stateBefore = getCodeMirrorInputView(input)?.state;
-			let hideKeyboard = false;
 			try {
 				if (runCodeMirrorQuickToolKey(value, keyCombination)) {
-					hideKeyboard = isUnusedEscape(value, stateBefore);
 					return true;
 				}
 				if (isReadOnlyCodeMirrorInput(input)) return true;
@@ -498,7 +491,6 @@ export default function actions(action, value) {
 			} finally {
 				if (shouldResetKeys) resetKeys();
 				dismissReadOnlyQuickToolsInput(editor);
-				if (hideKeyboard) document.activeElement?.blur();
 			}
 		}
 
@@ -609,19 +601,6 @@ function getCodeMirrorInputView(target) {
 	return target === view.contentDOM || view.contentDOM.contains(target)
 		? view
 		: null;
-}
-
-/**
- * iPhone keyboards have no dismiss key, so an Escape that changed nothing in
- * the editor closes the keyboard. Escape is bound with preventDefault, so the
- * keymap reports it as handled even when there was nothing to close or simplify.
- * @param {number} keyCode
- * @param {import("@codemirror/state").EditorState} [stateBefore]
- * @returns {boolean}
- */
-function isUnusedEscape(keyCode, stateBefore) {
-	if (keyCode !== 27 || !platform.isIOS || !stateBefore) return false;
-	return getCodeMirrorInputView(input)?.state === stateBefore;
 }
 
 function handleReadOnlyQuickToolsCaptureEvent(event) {
@@ -962,7 +941,6 @@ function removeSearch() {
 	const hasSearchRows = $footer.contains($searchRow1);
 
 	removeSearchBarActions();
-	lastValidSearchQueries = new WeakMap();
 	if (!hasSearchRows) return;
 	clearSearchQuickToolsState();
 	$footer.removeAttribute("data-searching");
@@ -1008,16 +986,10 @@ function find(skip, backward) {
 		const editor = editorManager.editor;
 		const searchValue = getRefValue($searchInput);
 		const query = applySearchQuery(editor, searchValue);
-		const previousQuery = lastValidSearchQueries.get(activeFile) ?? null;
-		if (query?.search === "") {
-			findSearchMatch(editor, 0, backward, previousQuery);
-			lastValidSearchQueries.delete(activeFile);
-		}
 		if (!query || !query.search || !query.valid) {
 			updateSearchState();
 			return;
 		}
-		if (activeFile) lastValidSearchQueries.set(activeFile, query);
 
 		const normalizedSkip = Number(skip) || 0;
 		if (normalizedSkip === 0 && selectionMatchesQuery(editor, query)) {
@@ -1025,7 +997,10 @@ function find(skip, backward) {
 			return;
 		}
 		const steps = Math.max(1, normalizedSkip);
-		findSearchMatch(editor, steps, backward, previousQuery);
+		const runCommand = backward ? cmFindPrevious : cmFindNext;
+		for (let i = 0; i < steps; ++i) {
+			if (!runCommand(editor)) break;
+		}
 	}
 
 	updateSearchState();
@@ -1295,6 +1270,23 @@ function getSelectedText(editor) {
 		return state.sliceDoc(from, to);
 	} catch (_) {
 		return "";
+	}
+}
+
+function selectionMatchesQuery(editor, query) {
+	try {
+		if (!editor || !query || !query.valid || !query.search) return false;
+		const range = editor.state?.selection?.main;
+		if (!range || range.from === range.to) return false;
+		const cursor = query.getCursor(editor.state.doc, range.from, range.to);
+		cursor.next();
+		return (
+			!cursor.done &&
+			cursor.value.from === range.from &&
+			cursor.value.to === range.to
+		);
+	} catch (_) {
+		return false;
 	}
 }
 

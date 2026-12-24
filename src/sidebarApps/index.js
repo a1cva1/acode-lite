@@ -90,7 +90,6 @@ async function loadApps() {
 	const appModules = [
 		import("./files"),
 		import("./searchInFiles"),
-		import("./extensions"),
 		import("./notification"),
 	];
 	for (const appModule of appModules) {

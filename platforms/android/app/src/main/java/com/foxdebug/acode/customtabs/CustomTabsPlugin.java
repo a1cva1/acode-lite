@@ -56,18 +56,24 @@ public class CustomTabsPlugin extends Service {
             builder.setToolbarColor(Color.parseColor(toolbarColor));
         }
 
-        Uri uri = Uri.parse(url);
         CustomTabsIntent customTabsIntent = builder.build();
-        BrowserIntent.withBrowserSelector(customTabsIntent.intent, uri);
 
         if (options.optBoolean("showTitle", true)) {
             customTabsIntent.intent.putExtra(CustomTabsIntent.EXTRA_TITLE_VISIBILITY_STATE, CustomTabsIntent.SHOW_PAGE_TITLE);
         }
         
         try {
-            customTabsIntent.launchUrl(host.getActivity(), uri);
+            customTabsIntent.launchUrl(
+                    host.getActivity(),
+                    Uri.parse(url)
+            );
         } catch (ActivityNotFoundException e) {
-            host.getActivity().startActivity(BrowserIntent.fallback(host.getActivity(), uri));
+            // Fallback to default browser
+            Intent fallback = new Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse(url)
+            );
+            host.getActivity().startActivity(fallback);
         }
     }
 }

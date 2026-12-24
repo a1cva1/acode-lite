@@ -21,7 +21,7 @@ Thank you for your interest in contributing to Acode! This guide will help you g
 
 5. Once ready, build the APK:
    ```bash
-   npm run build -- android dev apk
+   npm run build -- dev apk
    ```
 
    > Use any package manager (pnpm, bun, npm, yarn, etc.)
@@ -50,7 +50,7 @@ docker run -it --rm \
 
 # Inside the container, install dependencies and build
 npm ci
-npm run build -- android dev apk
+npm run build -- dev apk
 ```
 
 **Keep container running for repeated use:**
@@ -64,7 +64,7 @@ docker run -d --name acode-dev \
 
 # Execute commands in the running container
 docker exec -it acode-dev bash -c "npm ci"
-docker exec -it acode-dev npm run build -- android dev apk
+docker exec -it acode-dev npm run build -- dev apk
 
 # Stop and remove when done
 docker stop acode-dev && docker rm acode-dev
@@ -123,7 +123,7 @@ cd Acode
 npm ci
 
 # Build the APK
-npm run build -- android dev apk
+npm run build -- dev apk
 ```
 
 The APK will be at: `platforms/android/app/build/outputs/apk/<edition>/debug/app-<edition>-debug.apk`
@@ -153,20 +153,21 @@ npm ci
 npm run dev:ios
 ```
 
-This builds the web bundle and the native app, then installs and launches it on a
-connected iPhone or a booted simulator. When several are available it asks which
-one to use; with none connected or booted it lists the installed iPhone simulators.
-An iPhone build is signed with the `DEVELOPMENT_TEAM` in your local
-`Config.xcconfig`. Keep the Mac and iPhone on the same local network and allow
-Acode's local network access for live reload. Swift changes rebuild and relaunch
-the app automatically. `npm start -- ios` does the same without live reload.
+Like the Proteus template, this prepares the web bundle and opens Xcode. Select
+the `runner` scheme, select your connected iPhone,
+and press **Cmd+R** to build, sign and install. Signing uses your local
+`Config.xcconfig`. `npm start -- ios` also opens Xcode after preparing the bundle.
+`--device` is accepted for this flow; `--target` is reserved for scripted simulator
+runs. Keep the Mac and iPhone on the same local network and allow Acode's local
+network access for live reload. Swift changes require another **Cmd+R** in Xcode.
 
-To skip the prompt in scripts, pass the device's UDID:
+For a scripted simulator build, install and launch, pass its UUID explicitly:
 
 ```bash
 xcrun simctl list devices available
-npm start -- ios --target=<UDID>
-npm run dev:ios -- --target=<UDID>
+npm run build -- ios dev
+npm start -- ios --target=<simulator-UUID>
+npm run dev:ios -- --target=<simulator-UUID>
 npm run test:ios -- --target=<simulator-UUID>
 ```
 
@@ -192,7 +193,8 @@ FTPS validates the server certificate and hostname; port 990 uses implicit TLS
 and other ports use explicit TLS, with encrypted data connections.
 
 `dev:ios` serves the web bundle over HTTP on the Mac's local-network address.
-For a simulator it binds to loopback instead. Both reload JavaScript changes. The app retains its
+With a simulator `--target`, it binds to loopback and automatically rebuilds
+changed Swift sources. Both modes reload JavaScript changes. The app retains its
 `acode://localhost` origin. Normal API connections continue to validate TLS.
 
 The native iOS workspace index uses the system SQLite library and the existing
@@ -332,9 +334,9 @@ The Google Play rating action is hidden on iOS until its App Store listing is
 configured. `PlatformUITests` covers Settings/About interaction and copied device
 information; keep store links and restoration instructions specific to the platform.
 
-`npm run build -- ios` creates a signed Release archive in
-`~/Library/Developer/Xcode/Archives` and opens it in Xcode's Organizer for
-validation and upload. Direct Xcode builds use the version defaults in `project.pbxproj`;
+`npm run build -- ios prod --device` builds an unsigned device app. Use
+`platforms/ios/runner.xcodeproj` in Xcode to configure your team, signing and device
+installation. Direct Xcode builds use the version defaults in `project.pbxproj`;
 the npm scripts supply the version from `package.json`. Tests and build output are under
 `.ios-build/`. `--skip-web` reuses an already-built web bundle.
 
@@ -371,9 +373,9 @@ Set `package.json.androidPackageId` before building or starting development:
 | `com.foxdebug.acodefree` | Free, with AdMob |
 
 The scripts and Android Studio read this value; there is no free/paid command argument.
-After changing it, restart `npm run dev:android`. Only the selected Gradle flavor is enabled.
-Use `npm run build -- android` to refresh web assets before building directly in Android Studio, which uses the last compiled web bundle.
-`npm run dev:android` hot-reloads JavaScript through Rspack and rebuilds the app when tracked Android source changes.
+After changing it, restart `npm run dev`. Only the selected Gradle flavor is enabled.
+Use `npm run build` to refresh web assets before building directly in Android Studio, which uses the last compiled web bundle.
+`npm run dev` hot-reloads JavaScript through Rspack and rebuilds the app when tracked Android source changes.
 Startup probes the dev server with Proteus's three-second timeout and loads its
 scripts when reachable, or uses the APK's bundled assets when unavailable. The
 page stays at `https://localhost` so API CORS permissions, cookies and local
@@ -386,9 +388,9 @@ AdMob initialization, consent and rewarded-ad implementation are not bundled eit
 Shared billing remains available unless `fdroid` is requested; PRoot is compiled from source for every flavor.
 
 ```bash
-npm run build -- android dev apk
-npm run build -- android prod bundle
-npm run build -- android dev apk fdroid
+npm run build -- dev apk
+npm run build -- prod bundle
+npm run build -- dev apk fdroid
 npm run start -- android d
 npm run dev -- android --target=DEVICE_SERIAL
 npm test
@@ -412,27 +414,14 @@ All-files access is declared permanently in the F-Droid flavor manifest. The `de
    ```bash
    npm run check
    ```
-4. **Test a real build of the app** on Android or iOS (device, emulator or simulator). See [Testing in the App](#testing-in-the-app).
+4. **Test** on a device or emulator if possible
 
 ### Pull Request Checklist
 
 - [ ] Clear description of changes
 - [ ] Reference to related issue (if applicable)
-- [ ] Tested in a real build on Android or iOS, with the platform and device named
-- [ ] Screenshots/GIFs from the running app for UI changes
+- [ ] Screenshots/GIFs for UI changes
 - [ ] Passing CI checks
-
-### Testing in the App
-
-Every PR that changes app behavior must be tested in a real build of Acode before it is submitted:
-
-- Build and run the app on Android (device or emulator) or iOS (device or simulator) using the steps above, and try your change there.
-- In the PR description, say which platform and device you tested on and what you did.
-- Unit tests, `npm run check`, or rendering components in a browser page, canvas or mocked harness at a fixed viewport size are not a substitute: they don't run the real WebView, native APIs, keyboard or layout.
-- For UI changes, attach screenshots or a recording from the running app.
-- PRs that say they were not tested in the app will not be reviewed until they are.
-
-Changes that only touch documentation or tests don't need this.
 
 ### Code Style
 

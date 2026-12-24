@@ -104,7 +104,7 @@ export default {
 	},
 	/**
 	 * Gets error message from error object
-	 * @param {unknown} err
+	 * @param {Error} err
 	 * @param  {...string} args
 	 */
 	errorMessage(err, ...args) {
@@ -189,11 +189,11 @@ export default {
 
 		let msg = this.errorMessage(err, ...args);
 		const base = this.errorMessage(err);
-		const friendly = err?.cause ? base : this.friendlyErrorMessage(base);
+		const friendly = this.friendlyErrorMessage(base);
 		if (friendly) {
 			// Keep the raw native message for bug reports, but out of the way
 			const raw = document.createElement("div");
-			raw.textContent = err?.cause ? this.errorMessage(err.cause) : base;
+			raw.textContent = base;
 			const extra = msg.slice(base.length);
 			msg = `${friendly}${extra}<details class="error-details"><summary>${strings["error details"]}</summary><code>${raw.innerHTML}</code></details>`;
 		}

@@ -185,10 +185,7 @@ export default function startDrag(e) {
 	document.addEventListener("touchmove", onDrag, opts);
 	document.addEventListener("mouseup", releaseDrag, opts);
 	document.addEventListener("touchend", releaseDrag, opts);
-	document.addEventListener("pointerup", releaseDrag, opts);
-	document.addEventListener("touchcancel", cancelDrag, opts);
-	document.addEventListener("pointercancel", cancelDrag, opts);
-	document.addEventListener("pause", cancelDrag);
+	document.addEventListener("touchcancel", releaseDrag, opts);
 	document.addEventListener("mouseleave", releaseDrag, opts);
 
 	prevScrollLeft = $parent.scrollLeft;
@@ -251,7 +248,7 @@ function releaseDrag(e) {
 	const openContextMenu =
 		!didDrag &&
 		!!draggedFile &&
-		(e.type === "mouseup" || e.type === "touchend" || e.type === "pointerup");
+		(e.type === "mouseup" || e.type === "touchend");
 
 	if (openContextMenu) {
 		const file = draggedFile;
@@ -292,11 +289,6 @@ function releaseDrag(e) {
 	finishDrag(shouldSettleClone);
 }
 
-function cancelDrag() {
-	if (didReorder) restoreInitialTabPosition();
-	finishDrag(false);
-}
-
 function finishDrag(shouldSettleClone) {
 	const dragState = getCurrentDragState();
 	cancelAnimationFrame(animationFrame);
@@ -305,10 +297,7 @@ function finishDrag(shouldSettleClone) {
 	document.removeEventListener("touchmove", onDrag, opts);
 	document.removeEventListener("mouseup", releaseDrag, opts);
 	document.removeEventListener("touchend", releaseDrag, opts);
-	document.removeEventListener("pointerup", releaseDrag, opts);
-	document.removeEventListener("touchcancel", cancelDrag, opts);
-	document.removeEventListener("pointercancel", cancelDrag, opts);
-	document.removeEventListener("pause", cancelDrag);
+	document.removeEventListener("touchcancel", releaseDrag, opts);
 	document.removeEventListener("mouseleave", releaseDrag, opts);
 
 	$parent.removeEventListener("scroll", preventDefaultScroll);

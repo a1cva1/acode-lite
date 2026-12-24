@@ -1,1 +1,1 @@
-export { default } from "./runningProcesses";
+export default function runningProcesses() {}

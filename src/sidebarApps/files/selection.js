@@ -375,7 +375,7 @@ async function showMore() {
 	}
 
 	const action = await select(getLabel(), options);
-	if (action == null || !isActive()) return;
+	if (!isActive()) return;
 	if (action === "select-all") selectAll();
 	else run(action);
 }

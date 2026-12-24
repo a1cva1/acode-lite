@@ -10,7 +10,6 @@ import mimeType from "mime-types";
 import mustache from "mustache";
 import browser from "native/browser";
 import openMarkdownPreview from "pages/markdownPreview";
-import hasTraversalSegment from "utils/hasTraversalSegment";
 import helpers from "utils/helpers";
 import Url from "utils/Url";
 import $_console from "views/console.hbs";
@@ -195,11 +194,6 @@ async function run(
 	function handleRequest(req) {
 		const reqId = req.requestId;
 		let reqPath = req.path.substring(1);
-
-		if (hasTraversalSegment(reqPath)) {
-			error(reqId);
-			return;
-		}
 
 		if (!reqPath || reqPath.endsWith("/")) {
 			reqPath += "index.html";
@@ -579,7 +573,7 @@ async function run(
 	 */
 	function openBrowser() {
 		console.count("openBrowser");
-		const src = `http://127.0.0.1:${port}/${filename}`;
+		const src = `http://localhost:${port}/${filename}`;
 		if (target === "browser") {
 			system.openInBrowser(src);
 			return;

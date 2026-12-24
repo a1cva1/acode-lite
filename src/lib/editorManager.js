@@ -111,10 +111,9 @@ import tagAutoRename from "cm/tagAutoRename";
 import { getThemeConfig, getThemeExtensions } from "cm/themes";
 import list from "components/collapsableList";
 import quickTools from "components/quickTools";
-import ScrollBar, { syncScrollbarValue } from "components/scrollbar";
+import ScrollBar from "components/scrollbar";
 import SideButton, { sideButtonContainer } from "components/sideButton";
 import keyboardHandler, { keydownState } from "handlers/keyboard";
-import scrollTabListOnWheel from "handlers/tabListWheel";
 import { animate } from "motion";
 import config from "./config";
 import EditorFile, { AUTO_SAVE } from "./editorFile";
@@ -146,6 +145,8 @@ async function EditorManager($header, $body) {
 	let isScrolling = false;
 	let fileRemovalBatchDepth = 0;
 	let fileListSyncPending = false;
+	let lastScrollTop = 0;
+	let lastScrollLeft = 0;
 	let suppressCursorRevealUntil = 0;
 	let scrollbarScrollLockUntil = 0;
 	let scrollbarScrollLockTop = null;
@@ -273,7 +274,6 @@ async function EditorManager($header, $body) {
 	const $globalOpenFileList = (
 		<ul className="open-file-list editor-global-open-file-list"></ul>
 	);
-	$globalOpenFileList.addEventListener("wheel", scrollTabListOnWheel);
 	const globalOpenFileListNative = {
 		append: $globalOpenFileList.append.bind($globalOpenFileList),
 		appendChild: $globalOpenFileList.appendChild.bind($globalOpenFileList),
@@ -408,7 +408,6 @@ async function EditorManager($header, $body) {
 		pane.tabList.__editorPane = pane;
 		pane.content.__editorPane = pane;
 		pane.editorContainer.__editorPane = pane;
-		pane.tabList.addEventListener("wheel", scrollTabListOnWheel);
 		pane.content.append(pane.editorContainer);
 		pane.element.append(pane.tabList, pane.content);
 		function handlePanePointerDown() {
@@ -3344,6 +3343,8 @@ async function EditorManager($header, $body) {
 
 			const scroller = editor?.scrollDOM;
 			if (scroller) {
+				if (hasTop) lastScrollTop = scroller.scrollTop;
+				if (hasLeft) lastScrollLeft = scroller.scrollLeft;
 				lockScrollbarScrollPosition(
 					{
 						top: hasTop ? scroller.scrollTop : undefined,
@@ -4908,6 +4909,7 @@ async function EditorManager($header, $body) {
 			Math.abs(scroller.scrollTop - scrollbarScrollLockTop) > 1
 		) {
 			scroller.scrollTop = scrollbarScrollLockTop;
+			lastScrollTop = scroller.scrollTop;
 			restored = true;
 		}
 		if (
@@ -4915,6 +4917,7 @@ async function EditorManager($header, $body) {
 			Math.abs(scroller.scrollLeft - scrollbarScrollLockLeft) > 1
 		) {
 			scroller.scrollLeft = scrollbarScrollLockLeft;
+			lastScrollLeft = scroller.scrollLeft;
 			restored = true;
 		}
 		return restored;
@@ -4960,7 +4963,8 @@ async function EditorManager($header, $body) {
 		);
 		preventScrollbarV = true;
 		scroller.scrollTop = normalized * maxScroll;
-		lockScrollbarScrollPosition({ top: scroller.scrollTop });
+		lastScrollTop = scroller.scrollTop;
+		lockScrollbarScrollPosition({ top: lastScrollTop });
 	}
 
 	/**
@@ -4986,7 +4990,8 @@ async function EditorManager($header, $body) {
 		const maxScroll = Math.max(scroller.scrollWidth - scroller.clientWidth, 0);
 		preventScrollbarH = true;
 		scroller.scrollLeft = normalized * maxScroll;
-		lockScrollbarScrollPosition({ left: scroller.scrollLeft });
+		lastScrollLeft = scroller.scrollLeft;
+		lockScrollbarScrollPosition({ left: lastScrollLeft });
 	}
 
 	/**
@@ -5006,11 +5011,17 @@ async function EditorManager($header, $body) {
 		if (appSettings.value.textWrap || preventScrollbarH) return;
 		const scroller = editor?.scrollDOM;
 		if (!scroller) return;
-		syncScrollbarValue(
-			$hScrollbar,
-			scroller.scrollLeft,
-			Math.max(scroller.scrollWidth - scroller.clientWidth, 0),
-		);
+		const maxScroll = Math.max(scroller.scrollWidth - scroller.clientWidth, 0);
+		if (maxScroll <= 0) {
+			lastScrollLeft = 0;
+			$hScrollbar.value = 0;
+			return;
+		}
+		const scrollLeft = scroller.scrollLeft;
+		if (scrollLeft === lastScrollLeft) return;
+		lastScrollLeft = scrollLeft;
+		const factor = scrollLeft / maxScroll;
+		$hScrollbar.value = clamp01(factor);
 	}
 
 	/**
@@ -5027,6 +5038,7 @@ async function EditorManager($header, $body) {
 		const maxScroll = Math.max(scroller.scrollWidth - scroller.clientWidth, 0);
 		if (maxScroll <= 0) {
 			$hScrollbar.hide();
+			lastScrollLeft = 0;
 			$hScrollbar.value = 0;
 			return;
 		}
@@ -5063,10 +5075,12 @@ async function EditorManager($header, $body) {
 		);
 		if (maxScrollTop <= 0) {
 			$vScrollbar.hide();
+			lastScrollTop = 0;
 			$vScrollbar.value = 0;
 		} else {
-			if (!preventScrollbarV) {
-				syncScrollbarValue($vScrollbar, metrics.scrollTop, maxScrollTop);
+			if (!preventScrollbarV && metrics.scrollTop !== lastScrollTop) {
+				lastScrollTop = metrics.scrollTop;
+				$vScrollbar.value = clamp01(metrics.scrollTop / maxScrollTop);
 			}
 			$vScrollbar.render();
 		}
@@ -5082,12 +5096,14 @@ async function EditorManager($header, $body) {
 		);
 		if (maxScrollLeft <= 0) {
 			$hScrollbar.hide();
+			lastScrollLeft = 0;
 			$hScrollbar.value = 0;
 			return;
 		}
 
-		if (!preventScrollbarH) {
-			syncScrollbarValue($hScrollbar, metrics.scrollLeft, maxScrollLeft);
+		if (!preventScrollbarH && metrics.scrollLeft !== lastScrollLeft) {
+			lastScrollLeft = metrics.scrollLeft;
+			$hScrollbar.value = clamp01(metrics.scrollLeft / maxScrollLeft);
 		}
 		$hScrollbar.render();
 	}
@@ -5099,11 +5115,20 @@ async function EditorManager($header, $body) {
 		if (preventScrollbarV) return;
 		const scroller = editor?.scrollDOM;
 		if (!scroller) return;
-		syncScrollbarValue(
-			$vScrollbar,
-			scroller.scrollTop,
-			Math.max(scroller.scrollHeight - scroller.clientHeight, 0),
+		const maxScroll = Math.max(
+			scroller.scrollHeight - scroller.clientHeight,
+			0,
 		);
+		if (maxScroll <= 0) {
+			lastScrollTop = 0;
+			$vScrollbar.value = 0;
+			return;
+		}
+		const scrollTop = scroller.scrollTop;
+		if (scrollTop === lastScrollTop) return;
+		lastScrollTop = scrollTop;
+		const factor = scrollTop / maxScroll;
+		$vScrollbar.value = clamp01(factor);
 	}
 
 	/**
@@ -5119,6 +5144,7 @@ async function EditorManager($header, $body) {
 		);
 		if (maxScroll <= 0) {
 			$vScrollbar.hide();
+			lastScrollTop = 0;
 			$vScrollbar.value = 0;
 			return;
 		}
